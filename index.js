@@ -195,9 +195,31 @@ function _supportsColor(haveStream, {streamIsTTY, sniffFlags = true} = {}) {
 	return min;
 }
 
+// worker_threads replaces stdout/stderr with WritableWorkerStdio, which leaves
+// `isTTY` unset even when the underlying fd is a TTY. Fall back to tty.isatty.
+function getStreamIsTTY(stream) {
+	if (!stream) {
+		return false;
+	}
+
+	if (stream.isTTY) {
+		return true;
+	}
+
+	if (stream.constructor?.name === 'WritableWorkerStdio') {
+		return tty.isatty(stream === process.stderr ? 2 : 1);
+	}
+
+	if (typeof stream.fd === 'number') {
+		return tty.isatty(stream.fd);
+	}
+
+	return false;
+}
+
 export function createSupportsColor(stream, options = {}) {
 	const level = _supportsColor(stream, {
-		streamIsTTY: stream && stream.isTTY,
+		streamIsTTY: getStreamIsTTY(stream),
 		...options,
 	});
 

@@ -73,6 +73,28 @@ test('return false if not TTY', async t => {
 	t.false(result.stdout);
 });
 
+test('detect color for worker_threads WritableWorkerStdio via tty.isatty', async t => {
+	process.env.TERM = 'xterm-256color';
+	tty.isatty = fd => fd === 1 || fd === 2;
+
+	const {createSupportsColor} = await importFresh('./index.js');
+	class WritableWorkerStdio {
+		write() {}
+	}
+
+	const workerStdout = new WritableWorkerStdio();
+	const workerStderr = new WritableWorkerStdio();
+	Object.defineProperty(process, 'stderr', {value: workerStderr, configurable: true});
+
+	const stdout = createSupportsColor(workerStdout);
+	const stderr = createSupportsColor(workerStderr);
+
+	t.truthy(stdout);
+	t.is(stdout.level, 2);
+	t.truthy(stderr);
+	t.is(stderr.level, 2);
+});
+
 test('return false if --no-color flag is used', async t => {
 	process.env = {TERM: 'xterm-256color'};
 	process.argv = ['--no-color'];
